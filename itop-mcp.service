@@ -1,0 +1,14 @@
+[Unit]
+Description=iTop MCP SSE Server
+After=network.target
+
+[Service]
+Type=simple
+User=lssop
+WorkingDirectory=/home/lssop/itop-mcp
+ExecStart=/usr/bin/python3 /home/lssop/itop-mcp/run_sse.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
