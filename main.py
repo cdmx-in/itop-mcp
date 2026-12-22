@@ -5,14 +5,15 @@ Smart iTop Query Processor V2 - Simplified and Class-Specific
 import json
 import os
 import re
+import sys
 from typing import Any, Optional, Dict, List
 from datetime import datetime, timedelta
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-# Initialize FastMCP server
-mcp = FastMCP("itop-mcp", description="iTop ITSM integration server")
+# Initialize MCP server
+mcp = MCPServer("itop-mcp", description="iTop ITSM integration server")
 
 # Configuration
 ITOP_BASE_URL = os.getenv("ITOP_BASE_URL", "")
@@ -20,42 +21,55 @@ ITOP_USER = os.getenv("ITOP_USER", "")
 ITOP_PASSWORD = os.getenv("ITOP_PASSWORD", "")
 ITOP_VERSION = os.getenv("ITOP_VERSION", "1.4")
 
+_CLASS_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def oql_quote(value: Any) -> str:
+    """Escape a value for use inside a single-quoted OQL string literal."""
+    return str(value).replace("\\", "\\\\").replace("'", "\\'")
+
 
 class ITopClient:
     """Client for interacting with iTop REST API"""
-    
+
     def __init__(self, base_url: str, username: str, password: str, version: str = "1.4"):
         self.base_url = base_url.rstrip("/")
         self.username = username
         self.password = password
         self.version = version
         self.rest_url = f"{self.base_url}/webservices/rest.php"
-    
+        self._http: Optional[httpx.AsyncClient] = None
+
     async def make_request(self, operation_data: dict) -> dict:
-        """Make a REST request to iTop"""
-        headers = {
-            "User-Agent": "iTop-MCP-Server/1.0",
-            "Content-Type": "application/x-www-form-urlencoded"
-        }
-        
+        """Make a REST request to iTop (the connection is reused between calls)"""
         data = {
             "version": self.version,
             "auth_user": self.username,
             "auth_pwd": self.password,
-            "json_data": json.dumps(operation_data)
+            "json_data": json.dumps(operation_data),
         }
-        
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.post(self.rest_url, data=data, headers=headers)
-                response.raise_for_status()
-                return response.json()
-            except httpx.RequestError as e:
-                raise ConnectionError(f"Request failed: {e}") from e
-            except httpx.HTTPStatusError as e:
-                raise ValueError(f"HTTP error {e.response.status_code}: {e.response.text}") from e
-            except json.JSONDecodeError as e:
-                raise ValueError(f"Invalid JSON response: {e}") from e
+        if self._http is None:
+            self._http = httpx.AsyncClient(
+                timeout=30.0, headers={"User-Agent": "iTop-MCP-Server/1.2"}
+            )
+        try:
+            response = await self._http.post(self.rest_url, data=data)
+            response.raise_for_status()
+            return response.json()
+        except httpx.RequestError as e:
+            raise ConnectionError(f"Request failed: {e}") from e
+        except httpx.HTTPStatusError as e:
+            raise ValueError(
+                f"HTTP error {e.response.status_code}: {e.response.text[:200]}"
+            ) from e
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Invalid JSON response: {e}") from e
+
+    async def aclose(self) -> None:
+        """Close the underlying HTTP connection pool"""
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None
 
 def get_itop_client() -> ITopClient:
     """Get configured iTop client"""
@@ -197,16 +211,15 @@ def smart_class_detection(query: str) -> tuple[str, float, dict]:
     
     # PRIORITY 2: Distinguish between generic tickets and support tickets
     # Generic "tickets" (without "support") should use Ticket class
-    if "tickets" in query_lower and "support" not in query_lower and "user request" not in query_lower:
+    has_sla = re.search(r"\bslas?\b", query_lower) is not None
+    if "tickets" in query_lower and "support" not in query_lower and "user request" not in query_lower and not has_sla:
         return "Ticket", 0.90, {"action": "list", "generic_tickets": True}
     
     # PRIORITY 3: SLA/support ticket queries should use UserRequest  
-    sla_patterns = ["sla", "support ticket", "support tickets", "sla issues", "with sla"]
-    for pattern in sla_patterns:
-        if pattern in query_lower and "change" not in query_lower:
-            # Force UserRequest for SLA queries (but not for change requests)
-            return "UserRequest", 0.95, {"action": "list", "time_analysis": True}
-    
+    if (has_sla or "support ticket" in query_lower) and "change" not in query_lower:
+        # Force UserRequest for SLA queries (but not for change requests)
+        return "UserRequest", 0.95, {"action": "list", "time_analysis": True}
+
     # PRIORITY 4: Team assignment queries - Use UserRequest for most team-based ticket queries
     if "team" in query_lower and any(ticket_word in query_lower for ticket_word in ["ticket", "tickets", "user request", "support", "assigned"]):
         # Most team-related ticket queries should use UserRequest for better compatibility
@@ -714,9 +727,9 @@ class SmartQueryBuilder:
                     # Deduplicate values
                     unique_values = list(set(in_values))
                     if len(unique_values) == 1:
-                        conditions.append(f"{field} = '{unique_values[0]}'")
+                        conditions.append(f"{field} = '{oql_quote(unique_values[0])}'")
                     else:
-                        values_str = "', '".join(unique_values)
+                        values_str = "', '".join(oql_quote(v) for v in unique_values)
                         conditions.append(f"{field} IN ('{values_str}')")
                 
                 conditions.extend(other_conditions)
@@ -734,14 +747,14 @@ class SmartQueryBuilder:
         
         if operator == "IN":
             values = filter_info["values"]
-            values_str = "', '".join(values)
+            values_str = "', '".join(oql_quote(v) for v in values)
             return f"{field} IN ('{values_str}')"
         elif operator == "LIKE":
             value = filter_info["value"]
-            return f"{field} LIKE '{value}'"
+            return f"{field} LIKE '{oql_quote(value)}'"
         elif operator in ["=", "!=", ">", "<", ">=", "<="]:
             value = filter_info["value"]
-            return f"{field} {operator} '{value}'"
+            return f"{field} {operator} '{oql_quote(value)}'"
         
         return ""
 
@@ -2329,7 +2342,7 @@ class IncidentHandler(SmartHandlerBase):
             value = filter_info["value"]
             
             if operator in ["=", "!=", ">", "<", ">=", "<="]:
-                conditions.append(f"{field} {operator} '{value}'")
+                conditions.append(f"{field} {operator} '{oql_quote(value)}'")
         
         if conditions:
             base_query += " WHERE " + " AND ".join(conditions)
@@ -2528,7 +2541,7 @@ class ProblemHandler(SmartHandlerBase):
             value = filter_info["value"]
             
             if operator in ["=", "!=", ">", "<", ">=", "<="]:
-                conditions.append(f"{field} {operator} '{value}'")
+                conditions.append(f"{field} {operator} '{oql_quote(value)}'")
         
         if conditions:
             base_query += " WHERE " + " AND ".join(conditions)
@@ -4597,37 +4610,41 @@ async def smart_query_v2_impl(
     Smart iTop Query Processor V2 - Implementation
     """
     try:
-        if limit < 1:
-            limit = 1
-        
+        limit = max(1, min(limit, 500))  # keep responses (and iTop load) bounded
+
         if force_class:
+            if not _CLASS_NAME_RE.match(force_class):
+                return f"❌ **Invalid class name**: `{force_class}` (letters, digits and underscore only)"
             class_name = force_class
             confidence = 1.0
         else:
             class_name, confidence, _ = smart_class_detection(query)
 
         client = get_itop_client()
-        handler_map = {
-            "UserRequest": UserRequestHandler,
-            "Ticket": TicketHandler,
-            "Change": ChangeHandler,
-            "Incident": IncidentHandler,
-            "Problem": ProblemHandler,
-            "PC": PCHandler,
-            "Server": ServerHandler,
-            "VirtualMachine": VirtualMachineHandler,
-            "NetworkDevice": NetworkDeviceHandler,
-            "Person": PersonHandler,
-            "Team": TeamHandler,
-            "Organization": OrganizationHandler,
-        }
-        handler_cls = handler_map.get(class_name)
-        if handler_cls is not None:
-            handler = handler_cls(client)
-            return await handler.process_query(query, limit)
-        else:
-            return await _generic_handler(query, class_name, client, limit)
+        try:
+            handler_map = {
+                "UserRequest": UserRequestHandler,
+                "Ticket": TicketHandler,
+                "Change": ChangeHandler,
+                "Incident": IncidentHandler,
+                "Problem": ProblemHandler,
+                "PC": PCHandler,
+                "Server": ServerHandler,
+                "VirtualMachine": VirtualMachineHandler,
+                "NetworkDevice": NetworkDeviceHandler,
+                "Person": PersonHandler,
+                "Team": TeamHandler,
+                "Organization": OrganizationHandler,
+            }
+            handler_cls = handler_map.get(class_name)
+            if handler_cls is not None:
+                handler = handler_cls(client)
+                return await handler.process_query(query, limit)
+            else:
+                return await _generic_handler(query, class_name, client, limit)
             
+        finally:
+            await client.aclose()
     except Exception as e:
         return f"❌ **Smart Query V2 Error**: {str(e)}"
 async def _generic_handler(query: str, class_name: str, client: ITopClient, limit: int) -> str:
@@ -4793,8 +4810,10 @@ async def list_operations() -> str:
     """List all available operations in the iTop REST API."""
     try:
         client = get_itop_client()
-        operation_data = {"operation": "list_operations"}
-        result = await client.make_request(operation_data)
+        try:
+            result = await client.make_request({"operation": "list_operations"})
+        finally:
+            await client.aclose()
         
         if result.get("code") != 0:
             return f"Error: {result.get('message', 'Unknown error')}"
@@ -4812,14 +4831,26 @@ async def list_operations() -> str:
 def main():
     """Main entry point for the MCP server"""
     if not all([ITOP_BASE_URL, ITOP_USER, ITOP_PASSWORD]):
-        print("Error: Missing required environment variables:")
-        print("  - ITOP_BASE_URL: URL to your iTop instance")
-        print("  - ITOP_USER: iTop username")  
-        print("  - ITOP_PASSWORD: iTop password")
-        print("  - ITOP_VERSION: API version (optional, default: 1.4)")
-        exit(1)
-        
-    mcp.run()
+        # stdout carries the MCP protocol on stdio, so errors go to stderr
+        print(
+            "Error: set ITOP_BASE_URL, ITOP_USER and ITOP_PASSWORD "
+            "(ITOP_VERSION is optional, default 1.4)",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    # stdio by default; MCP_TRANSPORT=streamable-http serves over HTTP instead
+    # (bound to 127.0.0.1 unless MCP_HOST is set - there is no auth, so put it
+    # behind a reverse proxy before exposing it).
+    transport = os.getenv("MCP_TRANSPORT", "stdio")
+    if transport == "stdio":
+        mcp.run()
+    else:
+        mcp.run(
+            transport=transport,
+            host=os.getenv("MCP_HOST", "127.0.0.1"),
+            port=int(os.getenv("MCP_PORT", "8765")),
+        )
 
 if __name__ == "__main__":
     main()

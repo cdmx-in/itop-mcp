@@ -1,9 +1,9 @@
 [project]
 name = "itop-mcp"
-version = "1.2.0"
-description = "Model Context Protocol server for iTop ITSM integration with Smart Query Processor V2 and class-specific handlers"
+version = "1.2.1"
+description = "MCP server that lets AI assistants query iTop ITSM (tickets, CMDB, people) in plain English"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Roney Dsilva", email = "roney@cdmx.in" }
@@ -13,13 +13,14 @@ maintainers = [
 ]
 keywords = [
     "mcp",
-    "model-context-protocol", 
+    "model-context-protocol",
     "itop",
     "itsm",
+    "cmdb",
+    "llm",
     "ai",
-    "assistant",
     "claude",
-    "rest-api"
+    "rest-api",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -28,38 +29,31 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: System :: Systems Administration",
     "Topic :: Communications :: Chat",
-    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
     "httpx>=0.28.1",
-    "mcp[cli]>=1.9.4",
+    "mcp[cli]>=2.4,<3",
 ]
 
 [project.urls]
-Homepage = "https://github.com/roneydsilva/itop-mcp"
-Documentation = "https://github.com/roneydsilva/itop-mcp#readme"
-Repository = "https://github.com/roneydsilva/itop-mcp.git"
-Issues = "https://github.com/roneydsilva/itop-mcp/issues"
-Changelog = "https://github.com/roneydsilva/itop-mcp/releases"
+Homepage = "https://cdmx.in"
+Repository = "https://github.com/cdmx-in/itop-mcp"
+Issues = "https://github.com/cdmx-in/itop-mcp/issues"
+Changelog = "https://github.com/cdmx-in/itop-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 itop-mcp = "main:main"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0.0",
-    "pytest-asyncio>=0.21.0",
-    "black>=23.0.0",
-    "isort>=5.12.0",
-    "mypy>=1.0.2",
-    "flake8>=6.0.0",
-    "pre-commit>=3.0.0",
+    "pytest>=9.0",
+    "pytest-asyncio>=1.0",
 ]
 
 [build-system]
@@ -67,76 +61,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["."]
+only-include = ["main.py"]
 
 [tool.hatch.build.targets.sdist]
-include = [
-    "main.py",
-    "README.md",
-    "USAGE.md", 
-    "LICENSE",
-    "pyproject.toml",
-]
-
-[tool.black]
-line-length = 88
-target-version = ['py310']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  __pycache__
-  | .git
-  | .hg
-  | .mypy_cache
-  | .tox
-  | .venv
-  | _build
-  | buck-out
-  | build
-  | dist
-)/
-'''
-
-[tool.isort]
-profile = "black"
-line_length = 88
-multi_line_output = 3
-include_trailing_comma = true
-force_grid_wrap = 0
-use_parentheses = true
-ensure_newline_before_comments = true
-
-[tool.flake8]
-max-line-length = 88
-extend-ignore = ["E203", "E501", "W503"]
-exclude = [
-    ".git",
-    "__pycache__",
-    "dist",
-    "build",
-    ".tox",
-    ".venv",
-]
-
-[tool.mypy]
-python_version = "3.10"
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
-check_untyped_defs = true
-disallow_untyped_decorators = false
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-warn_no_return = true
-warn_unreachable = true
-strict_equality = true
+include = ["main.py", "tests", "README.md", "CHANGELOG.md", "LICENSE", ".env.example"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-python_files = ["test_*.py", "*_test.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --tb=short"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

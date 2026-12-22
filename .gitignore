@@ -50,3 +50,10 @@ uv.lock
 # Temporary files
 *.tmp
 *.temp
+
+# Node.js port
+node_modules/
+nodejs/dist/
+
+# Tests
+.pytest_cache/
