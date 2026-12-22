@@ -1,515 +1,146 @@
-# iTop MCP Server
+<div align="center">
 
-A Model Context Protocol (MCP) server for integrating with iTop ITSM (IT Service Management) systems. This server provides AI assistants with the ability to interact with iTop through its REST API, enabling operations like ticket management, CI (Configuration Item) management, and more.
+# 🎫 iTop MCP Server
 
-## 🚀 Features
+**Ask your AI assistant about iTop in plain English.**
+Tickets, servers, VMs, people and SLAs, without writing a single OQL query.
 
-The iTop MCP server provides the following tools:
+[![PyPI](https://img.shields.io/pypi/v/itop-mcp?color=3775A9&logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/itop-mcp/)
+[![Python](https://img.shields.io/pypi/pyversions/itop-mcp?color=3776AB&logo=python&logoColor=white)](https://pypi.org/project/itop-mcp/)
+[![CI](https://img.shields.io/github/actions/workflow/status/cdmx-in/itop-mcp/ci.yml?branch=main&label=tests&logo=github)](https://github.com/cdmx-in/itop-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
+[![MCP](https://img.shields.io/badge/MCP-server-8A2BE2)](https://modelcontextprotocol.io/)
+[![Access](https://img.shields.io/badge/iTop%20access-read--only-orange)](#-security)
 
-**🧠 Smart Query Processor V2 (New Enhanced Version):**
-- **smart_query_v2**: Revolutionary natural language query processor with class-specific intelligence
-  - **Automatic Class Detection**: Intelligently detects target iTop class from natural language
-  - **12+ Specialized Handlers**: Dedicated processors for UserRequest, Ticket, Change, Incident, Problem, Server, PC, VirtualMachine, NetworkDevice, Person, Team, Organization
-  - **Advanced Query Features**: Grouping, filtering, SLA analysis, deadline tracking, and statistical breakdowns
-  - **Smart Field Mapping**: User-friendly field aliases automatically mapped to iTop schema
-  - **Fuzzy Matching**: Intelligent name matching for servers, people, and other entities
-  - **Real-time Schema Discovery**: Uses `*+` fields for automatic field detection
-  - **Enhanced Formatting**: Class-specific output with icons, detailed/summary modes, and grouped results
+[Quick start](#-quick-start) · [Connect a client](#-connect-your-ai-client) · [What you can ask](#-what-you-can-ask) · [Configuration](#%EF%B8%8F-configuration) · [Security](#-security) · [cdmx.in](https://cdmx.in)
 
-**Core iTop Operations:**
-- **list_operations**: List all available iTop REST API operations
-- **smart_query_v2**: Process natural language queries with intelligent class detection and specialized handlers
+</div>
 
-**Legacy Support (Deprecated):**
-- Note: Previous versions included additional tools (get_objects, create_object, update_object, delete_object, apply_stimulus, get_related_objects, check_credentials) which have been streamlined in favor of the more powerful smart_query_v2 approach
+---
 
-## Installation
+## ✨ What it does
 
-### Option 1: Install from PyPI (Recommended)
+A [Model Context Protocol](https://modelcontextprotocol.io/) server for [iTop](https://www.combodo.com/itop) ITSM. Your assistant (Claude Desktop, Claude Code, Open WebUI, …) asks a question; the server works out which iTop class you mean, builds the query, and returns a readable answer.
 
-```bash
-# Install from PyPI
-pip install itop-mcp
+| 🧰 Tool | What it does |
+|---|---|
+| `smart_query_v2` | Natural-language query. Detects the class, filters, groups, counts and compares. |
+| `list_operations` | Lists the REST operations your iTop exposes (handy as a connection check). |
 
-# Or using uv
-uv add itop-mcp
-```
+- 🧠 **Automatic class detection**: `"critical servers"` → `Server`, `"open user requests"` → `UserRequest`
+- 🧩 **12 specialised handlers**: UserRequest, Ticket, Change, Incident, Problem, Server, PC, VirtualMachine, NetworkDevice, Person, Team, Organization. Any other class works through a generic handler.
+- ⏱️ **SLA and deadline analysis**: breached, on time, closed vs. not closed on time
+- 📊 **Grouping and counts**: *by organization, status, location…*
+- 🔎 **Fuzzy name matching** for servers, people and teams
+- 🔒 **Read-only**: the server only ever reads from iTop
 
-### Node.js Implementation
+## 🚀 Quick start
 
-```bash
-# Install from npm (coming soon)
-npm install itop-mcp-nodejs
+**1. Prepare iTop.** Create a user with the **REST Services User** profile (and read rights on what you want to query).
 
-# Or clone and build locally
-git clone https://github.com/roneydsilva/itop-mcp.git
-cd itop-mcp/nodejs
-npm install
-npm run build
-```
-
-## 🔧 MCP Configuration
-
-### Prerequisites
-
-1. **iTop Instance**: Access to an iTop instance with REST API enabled
-2. **iTop User Account**: User account with "REST Services User" profile
-3. **Environment Variables**: Set the following environment variables:
-   ```bash
-   export ITOP_BASE_URL="https://your-itop-instance.com"
-   export ITOP_USER="your-username"
-   export ITOP_PASSWORD="your-password"
-   export ITOP_VERSION="1.4"  # Optional, defaults to 1.4
-   ```
-
-### Claude Desktop Configuration
-
-Add to your Claude Desktop configuration file:
-
-**For Python implementation:**
-
-```json
-{
-  "mcpServers": {
-    "itop": {
-      "command": "python",
-      "args": ["-m", "main"],
-      "cwd": "/path/to/itop-mcp",
-      "env": {
-        "ITOP_BASE_URL": "https://your-itop-instance.com",
-        "ITOP_USER": "your-username", 
-        "ITOP_PASSWORD": "your-password",
-        "ITOP_VERSION": "1.4"
-      }
-    }
-  }
-}
-```
-
-**For installed package:**
-
-```json
-{
-  "mcpServers": {
-    "itop": {
-      "command": "itop-mcp",
-      "env": {
-        "ITOP_BASE_URL": "https://your-itop-instance.com",
-        "ITOP_USER": "your-username",
-        "ITOP_PASSWORD": "your-password", 
-        "ITOP_VERSION": "1.4"
-      }
-    }
-  }
-}
-```
-
-**For Node.js implementation:**
-
-```json
-{
-  "mcpServers": {
-    "itop": {
-      "command": "node",
-      "args": ["dist/index.js"],
-      "cwd": "/path/to/itop-mcp/nodejs",
-      "env": {
-        "ITOP_BASE_URL": "https://your-itop-instance.com",
-        "ITOP_USER": "your-username",
-        "ITOP_PASSWORD": "your-password",
-        "ITOP_VERSION": "1.4"
-      }
-    }
-  }
-}
-```
-
-### Other MCP Clients
-
-For other MCP clients, use similar configuration with the appropriate command and environment variables.
-
-## 🧠 Smart Query Processor V2
-
-The Smart Query Processor V2 represents a major advancement in natural language query processing for iTop. It features class-specific handlers that understand the unique characteristics and relationships of different iTop object types.
-
-### Supported Classes & Handlers
-
-#### 🎫 Ticket Management
-- **UserRequest**: User service requests with SLA tracking
-- **Ticket**: Generic ticket operations
-- **Change**: Change management tickets
-- **Incident**: Incident management
-- **Problem**: Problem management
-
-#### 🖥️ Infrastructure
-- **Server**: Physical servers with hardware details
-- **PC**: Personal computers and workstations  
-- **VirtualMachine**: Virtual machine management
-- **NetworkDevice**: Network equipment (switches, routers, firewalls)
-
-#### 👥 People & Organization
-- **Person**: Individual contacts and users
-- **Team**: Team management and assignments
-- **Organization**: Organizational structure
-
-### Key Features
-
-#### 🎯 Automatic Class Detection
-The system intelligently detects which iTop class you're querying:
-```
-"Show me all critical servers" → Detects: Server class
-"List user requests from last week" → Detects: UserRequest class
-"Find network switches in production" → Detects: NetworkDevice class
-```
-
-#### 🔍 Advanced Query Capabilities
-- **Grouping & Breakdown**: "Show servers grouped by organization"
-- **SLA Analysis**: "Find tickets with SLA breaches"
-- **Status Filtering**: "List production servers"
-- **Multi-criteria**: "Critical VMs owned by Database team"
-- **Fuzzy Matching**: Handles typos and variations in names
-
-#### 📊 Enhanced Output Formatting
-Each class handler provides:
-- **Class-specific icons** (🖥️ for servers, 🎫 for tickets, etc.)
-- **Relevant field selection** based on query context
-- **Statistical summaries** for grouping queries
-- **Detailed vs summary modes** based on query type
-- **Rich metadata** including applied filters and query details
-
-#### 🔧 Smart Field Mapping
-User-friendly terms are automatically mapped to iTop schema fields:
-```
-"organization" → "org_name"
-"owner" → "owner_friendlyname"  
-"critical" → "business_criticity = critical"
-"production" → "status = production"
-```
-
-### Example Queries
-
-#### Infrastructure Queries
-```
-"Show all production servers"
-"List critical VMs by organization" 
-"Find network switches in Datacenter A"
-"Count PCs by location"
-"Show servers with Windows OS"
-```
-
-#### Ticket Management
-```
-"Show high priority user requests"
-"List incidents created this week"
-"Find changes scheduled for next month"
-"Group tickets by status"
-"Show SLA breached requests"
-```
-
-#### People & Organization
-```
-"List active people in IT department"
-"Show teams by organization"
-"Find managers in Engineering"
-"Count users by location"
-```
-
-### Advanced Features
-
-#### 🎯 Software Focus Mode
-For infrastructure queries, automatic detection of software-related intent:
-```
-"Show software on Server2" → Returns installed applications
-"List applications on production servers" → Software-focused output
-```
-
-#### 📈 Statistical Analysis
-Automatic grouping and statistical breakdowns:
-```
-"Servers by organization" → Groups servers and shows counts per org
-"Ticket status breakdown" → Shows distribution across statuses
-"SLA compliance by team" → Analyzes SLA performance by team
-```
-
-#### 🔄 Fallback Support
-- Generic handler for classes without specific implementations
-- Intelligent field detection for unknown classes
-- Graceful degradation with helpful error messages
-
-## 🧪 Development & Testing
-
-### Running Tests
+**2. Install** (pick one):
 
 ```bash
-# Run all tests
-python tests/run_tests.py
-
-# Run specific test types
-python tests/run_tests.py --unit        # Unit tests only
-python tests/run_tests.py --live        # Live tests only (requires iTop instance)
-python tests/run_tests.py --nodejs      # Node.js tests only
-python tests/run_tests.py --lint        # Linting only
-
-# Auto-fix linting issues
-python tests/run_tests.py --fix
+uvx itop-mcp          # run without installing (needs uv)
+pip install itop-mcp  # or install with pip
 ```
 
-### Code Quality
-
-The project includes comprehensive linting and formatting:
-
-- **Black**: Code formatting
-- **isort**: Import sorting  
-- **Flake8**: Code linting
-- **mypy**: Type checking (Python)
-- **ESLint**: TypeScript linting (Node.js)
-
-### Live Testing
-
-Set environment variables and run live tests against your iTop instance:
+**3. Set your connection:**
 
 ```bash
 export ITOP_BASE_URL="https://your-itop-instance.com"
 export ITOP_USER="your-username"
 export ITOP_PASSWORD="your-password"
-
-python tests/test_live.py
 ```
 
-## 🤝 Contributing
+**4. Run it:** `itop-mcp` (talks MCP over stdio). Normally your AI client starts it for you, see below.
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests: `python tests/run_tests.py`
-5. Submit a pull request
+## 🔌 Connect your AI client
 
-## 📋 Example Usage
-
-Once configured, you can ask Claude:
-
-- "Show me all new support tickets with SLA status"
-- "Get user requests that have breached SLA"
-- "List incidents by priority with table format"
-- "Find tickets assigned to John Smith"
-- "Create a new user request for printer issues"
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🔗 Links
-
-- **Repository**: https://github.com/roneydsilva/itop-mcp
-- **PyPI Package**: https://pypi.org/project/itop-mcp/
-- **Issues**: https://github.com/roneydsilva/itop-mcp/issues
-- **iTop Documentation**: https://www.itophub.io/wiki/page?id=latest%3Aadvancedtopics%3Arest_json
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   
-   # Clone and install
-   git clone https://github.com/roneydsilva/itop-mcp.git
-   cd itop-mcp
-   uv sync
-   ```
-
-3. **Configure iTop connection**:
-   ```bash
-   # Copy the example configuration
-   cp .env.example .env
-   
-   # Edit the .env file with your iTop details
-   nano .env
-   ```
-
-   Required environment variables:
-   - `ITOP_BASE_URL`: Your iTop instance URL (e.g., https://itop.yourcompany.com)
-   - `ITOP_USER`: Username with REST Services User profile
-   - `ITOP_PASSWORD`: Password for the user
-   - `ITOP_VERSION`: API version (optional, default: 1.4)
-
-## Usage
-
-### Running the Server
-
-```bash
-# Activate the virtual environment
-source .venv/bin/activate
-
-# Run the server
-uv run main.py
-```
-
-### Connecting to Claude Desktop
-
-#### Option 1: Using PyPI Installation
-
-To use this server with Claude Desktop, add the following to your `claude_desktop_config.json`:
+Add this to your client's MCP config (Claude Desktop: `claude_desktop_config.json`):
 
 ```json
 {
   "mcpServers": {
     "itop": {
-      "command": "itop-mcp",
+      "command": "uvx",
+      "args": ["itop-mcp"],
       "env": {
         "ITOP_BASE_URL": "https://your-itop-instance.com",
-        "ITOP_USER": "your_username",
-        "ITOP_PASSWORD": "your_password"
+        "ITOP_USER": "your-username",
+        "ITOP_PASSWORD": "your-password"
       }
     }
   }
 }
 ```
 
-#### Option 2: Using Source Installation
+Claude Code: `claude mcp add itop -e ITOP_BASE_URL=... -e ITOP_USER=... -e ITOP_PASSWORD=... -- uvx itop-mcp`
 
-```json
-{
-  "mcpServers": {
-    "itop": {
-        "command": "uv",
-        "args": [
-            "run",
-            "--directory",
-            "/path/to/itop-mcp",
-            "itop-mcp"
-        ],
-        "env": {
-            "ITOP_BASE_URL": "https://your-itop-instance.com",
-            "ITOP_USER": "your_username",
-            "ITOP_PASSWORD": "your_password",
-            "ITOP_VERSION": "1.3"
-        }
-    }
-  }
-}
+<details>
+<summary>🐙 From source / 🌐 over HTTP (Open WebUI and other remote clients)</summary>
+
+**From source**
+
+```bash
+git clone https://github.com/cdmx-in/itop-mcp.git && cd itop-mcp
+cp .env.example .env   # fill in your details
+set -a; source .env; set +a   # the server reads real environment variables, not .env itself
+uv run itop-mcp
 ```
 
-> **Note**: This works because we've configured `itop-mcp` as an entry point in `pyproject.toml`. You need to run this from the project directory where `pyproject.toml` is located, or uv needs to be able to find the project.
+**Streamable HTTP**
+
+```bash
+MCP_TRANSPORT=streamable-http MCP_PORT=8765 itop-mcp   # serves http://127.0.0.1:8765/mcp
 ```
 
-### Example Operations
+The server has **no authentication of its own** and binds to `127.0.0.1` by default. Set `MCP_HOST` only behind a reverse proxy that authenticates callers.
 
-Once connected, you can ask your AI assistant to perform operations like:
+</details>
 
-**Basic Operations:**
-- "List all open user requests in iTop"
-- "Create a new incident ticket for server downtime"
-- "Find all CIs related to the mail server"
-- "Update the priority of ticket #123 to high"
-- "Resolve ticket #456 with resolution details"
+## 💬 What you can ask
 
-**Enhanced Queries:**
-- "Get the latest 5 tickets created today"
-- "Show me all tickets assigned to John Smith"
-- "Find all tickets reported by Jane Doe"
-- "Get detailed information for ticket R-000123"
-- "List organizations containing 'Tech' in their name"
+| 🏷️ Area | Examples |
+|---|---|
+| 🎫 Tickets | *"Show high priority user requests"* · *"Incidents created this week"* · *"Tickets with SLA breaches"* |
+| ⏱️ SLA | *"Tickets closed vs not closed on time based on SLA"* · *"Change requests completed vs not completed on time"* |
+| 🖥️ Infrastructure | *"List production servers"* · *"Count PCs by status"* · *"Critical VMs by organization"* · *"Show software on Server2"* |
+| 🌐 Network | *"Network switches in Datacenter A"* · *"Network devices and their location"* |
+| 👥 People | *"Active people in the IT department"* · *"Teams by organization"* |
 
-**Smart Ticket Creation:**
-- "Create a new user request for printer issues reported by John from IT Department"
+Not sure which class a question maps to? Pass `force_class` (for example `Rack`) to `smart_query_v2` to override detection.
 
-**AI-Powered Smart Queries:**
-- "Get me PC count"
-- "Give me status-based stats for the PCs"
-- "Get me active tickets generated by PC-wise"
-- "Change requests completed vs not completed on time"
-- "Tickets closed vs not closed on time based on SLA"
-- "List all servers in the production environment"
-- "Show me all virtual machines running"
+## ⚙️ Configuration
 
-## iTop Class Examples
+| Variable | Required | Default | Purpose |
+|---|:---:|---|---|
+| `ITOP_BASE_URL` | ✅ | | iTop URL, no trailing slash |
+| `ITOP_USER` | ✅ | | iTop user with the *REST Services User* profile |
+| `ITOP_PASSWORD` | ✅ | | Its password |
+| `ITOP_VERSION` | | `1.4` | iTop REST API version |
+| `MCP_TRANSPORT` | | `stdio` | `stdio` or `streamable-http` |
+| `MCP_HOST` / `MCP_PORT` | | `127.0.0.1` / `8765` | HTTP transport only |
 
-Common iTop classes you can work with:
+## 🔒 Security
 
-- **UserRequest**: User requests/tickets
-- **Incident**: Incident tickets
-- **Person**: Users and contacts
-- **Organization**: Organizations/companies
-- **Server**: Server configuration items
-- **Application**: Application configuration items
-- **Service**: IT services
-- **Contract**: Contracts and SLAs
+- **Read-only**: only `core/get` and `list_operations` are ever sent to iTop.
+- Use a **dedicated iTop account with minimal rights**; the assistant can see whatever that account can see.
+- Query values are escaped before they reach OQL, and `force_class` is validated.
+- Always use **HTTPS** for your iTop URL; credentials travel with every request.
 
-## Advanced Features (Updated July 2025)
+## 🛠️ Development
 
-This server now supports advanced, AI-powered natural language queries and smart schema discovery. Key features include:
-
-- **Smart Query Processor**: Use natural language to ask for any iTop data (e.g., "Show all virtual machines running", "List all servers in production", "Tickets closed vs not closed on time based on SLA").
-- **Automatic Class & Field Detection**: The server dynamically discovers iTop classes and fields, so you don't need to hardcode field names.
-- **Flexible Output**: Results can be formatted as tables, summaries, JSON, or detailed views.
-- **SLA & Time Analysis**: Supports queries about SLA compliance, overdue tickets, and on-time completion.
-- **Multi-Query Comparison**: Easily compare stats (e.g., closed vs not closed, completed on time vs not on time).
-- **Relationship & Grouping**: Group results by status, organization, or any field, and link related objects (e.g., network devices with locations).
-- **Extensible Tools**: Add new tools by decorating async functions with `@mcp.tool()`.
-
-### Example Smart Queries
-
-- "Get me PC count"
-- "Give me status-based stats for the PCs"
-- "Get me active tickets generated by PC-wise"
-- "Change requests completed vs not completed on time"
-- "Tickets closed vs not closed on time based on SLA"
-- "List all servers in the production environment"
-- "Show me all virtual machines running"
-
-### How it Works
-
-- The main server logic is in `main.py`.
-- Uses a class taxonomy and dynamic schema discovery to map natural language to iTop REST API queries.
-- Handles errors gracefully and provides suggestions if a query returns no results.
-- Supports both simple and complex queries, including grouping, filtering, and comparisons.
-
----
-
-## Security Notes
-
-- Always use HTTPS for your iTop instance in production
-- Store credentials securely (use environment variables, not hardcoded values)
-- The user account should have minimal necessary permissions
-- Test operations in a development environment first
-- Use simulation mode for delete operations until you're confident
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Authentication errors**: Ensure your user has the "REST Services User" profile in iTop
-2. **Connection errors**: Verify the ITOP_BASE_URL is correct and accessible
-3. **Permission errors**: Check that the user has appropriate rights on the objects you're trying to access
-
-### Testing the Connection
-
-Use the `check_credentials` tool to verify your configuration:
-
-```python
-# The server will automatically test credentials on startup
-# You can also ask the AI assistant: "Check my iTop credentials"
+```bash
+pip install -e ".[dev]"
+pytest                       # unit tests, no iTop needed
+ITOP_BASE_URL=... ITOP_USER=... ITOP_PASSWORD=... pytest tests/test_live.py   # optional smoke test
 ```
 
-## Development
+Everything lives in [`main.py`](main.py). To support a new class, subclass `SmartHandlerBase` and register it in `smart_query_v2_impl`. PRs welcome 🙌
 
-To extend the server:
+> 📦 [`nodejs/`](nodejs) holds an older, separate TypeScript port with a different tool set (`get_objects`, `get_support_tickets`, …). It builds with `npm run build`, but it is not kept in step with the Python server.
 
-1. Add new tools by creating functions decorated with `@mcp.tool()`
-2. Follow the iTop REST API documentation for available operations
-3. Handle errors gracefully and provide informative messages
-4. Test thoroughly in a development environment
-5. Use the smart query processor for rapid prototyping and testing of new query types
+## 📄 License
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## License
-
-This project is open source. See the LICENSE file for details.
-
-## References
-
-- [Model Context Protocol Documentation](https://modelcontextprotocol.io/)
-- [iTop REST API Documentation](https://www.itophub.io/wiki/page?id=latest:advancedtopics:rest_json)
-- [iTop Official Website](https://www.combodo.com/itop)
+[MIT](LICENSE) © [Roney Dsilva](https://cdmx.in) · Built by [CDMX](https://cdmx.in) 💙

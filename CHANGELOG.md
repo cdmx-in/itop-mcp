@@ -5,6 +5,28 @@ All notable changes to the iTop MCP Server will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-23
+
+### Fixed
+- **Server failed to start**: `FastMCP(description=...)` is not a valid argument, so startup crashed with a `TypeError`. It now uses `instructions=`.
+- **Fresh installs broke on `mcp` 2.x**: the dependency is pinned to `mcp[cli]>=1.9.4,<2`.
+- **OQL injection / broken queries**: values with a quote (for example `O'Brien`) are now escaped, and `force_class` must be a valid class name.
+- **SLA routing**: queries such as "tickets with SLA breach" went to the generic `Ticket` handler, which has no SLA logic. They now reach `UserRequest`. Matching is word-based, so "slack" no longer counts as "SLA".
+- Startup errors go to stderr, so they no longer corrupt the stdio protocol stream.
+- Node.js port builds again (`tsc` clean).
+
+### Added
+- `MCP_TRANSPORT=streamable-http` (with `MCP_HOST` / `MCP_PORT`) to serve over HTTP; binds to `127.0.0.1` by default.
+- Real unit tests (HTTP client, OQL escaping, class detection, end to end) and a GitHub Actions workflow.
+
+### Changed
+- The HTTP connection is reused within a query, error bodies are truncated, and `limit` is capped at 500.
+- The wheel now contains only `main.py` (it used to bundle the whole repository).
+- Project links point to `cdmx-in/itop-mcp`.
+
+### Removed
+- Stale status documents, empty and obsolete scripts, a duplicate `Makefile.new`, and `USAGE.md` (it described tools that no longer exist).
+
 ## [1.2.0] - 2025-07-16
 
 ### Added

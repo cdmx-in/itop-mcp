@@ -1089,6 +1089,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           content: [{ type: 'text', text: output }],
         };
       }
+
+      default:
+        return {
+          content: [{ type: 'text', text: `Error: Unknown tool '${name}'` }],
+        };
     }
   } catch (error: any) {
     return {
@@ -1105,7 +1110,7 @@ async function main() {
 }
 
 // Export for testing
-export { getITopClient, formatSupportTicketsOutput, extractCountFromMessage };
+export { ITopClientImpl, getITopClient, formatSupportTicketsOutput, extractCountFromMessage };
 
 // Run the server if this file is executed directly
 if (require.main === module) {
