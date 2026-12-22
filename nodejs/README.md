@@ -59,7 +59,7 @@ Add to your Claude Desktop configuration file:
 ### Setup
 
 ```bash
-git clone https://github.com/roneydsilva/itop-mcp.git
+git clone https://github.com/cdmx-in/itop-mcp.git
 cd itop-mcp/nodejs
 npm install
 ```
@@ -200,8 +200,8 @@ This project is licensed under the MIT License - see the [LICENSE](../LICENSE) f
 
 ## 🔗 Links
 
-- **Repository**: https://github.com/roneydsilva/itop-mcp
+- **Repository**: https://github.com/cdmx-in/itop-mcp
 - **npm Package**: https://www.npmjs.com/package/@cdmx/itop-mcp
-- **Issues**: https://github.com/roneydsilva/itop-mcp/issues
+- **Issues**: https://github.com/cdmx-in/itop-mcp/issues
 - **Python Version**: https://pypi.org/project/itop-mcp/
 - **iTop Documentation**: https://www.itophub.io/wiki/page?id=latest%3Aadvancedtopics%3Arest_json

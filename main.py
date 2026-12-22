@@ -10,10 +10,10 @@ from typing import Any, Optional, Dict, List
 from datetime import datetime, timedelta
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-# Initialize FastMCP server
-mcp = FastMCP("itop-mcp", instructions="iTop ITSM integration server")
+# Initialize MCP server
+mcp = MCPServer("itop-mcp", description="iTop ITSM integration server")
 
 # Configuration
 ITOP_BASE_URL = os.getenv("ITOP_BASE_URL", "")
@@ -4843,10 +4843,14 @@ def main():
     # (bound to 127.0.0.1 unless MCP_HOST is set - there is no auth, so put it
     # behind a reverse proxy before exposing it).
     transport = os.getenv("MCP_TRANSPORT", "stdio")
-    if transport != "stdio":
-        mcp.settings.host = os.getenv("MCP_HOST", "127.0.0.1")
-        mcp.settings.port = int(os.getenv("MCP_PORT", "8765"))
-    mcp.run(transport=transport)
+    if transport == "stdio":
+        mcp.run()
+    else:
+        mcp.run(
+            transport=transport,
+            host=os.getenv("MCP_HOST", "127.0.0.1"),
+            port=int(os.getenv("MCP_PORT", "8765")),
+        )
 
 if __name__ == "__main__":
     main()

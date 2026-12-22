@@ -8,18 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.2.1] - 2026-12-23
 
 ### Fixed
-- **Server failed to start**: `FastMCP(description=...)` is not a valid argument, so startup crashed with a `TypeError`. It now uses `instructions=`.
-- **Fresh installs broke on `mcp` 2.x**: the dependency is pinned to `mcp[cli]>=1.9.4,<2`.
+- **Server failed to start**: `FastMCP(description=...)` is not a valid argument, so startup crashed with a `TypeError`, and an unpinned `mcp` now resolves to 2.x, which renamed `FastMCP`. The server is ported to `MCPServer` (`mcp>=2.4,<3`).
 - **OQL injection / broken queries**: values with a quote (for example `O'Brien`) are now escaped, and `force_class` must be a valid class name.
 - **SLA routing**: queries such as "tickets with SLA breach" went to the generic `Ticket` handler, which has no SLA logic. They now reach `UserRequest`. Matching is word-based, so "slack" no longer counts as "SLA".
 - Startup errors go to stderr, so they no longer corrupt the stdio protocol stream.
-- Node.js port builds again (`tsc` clean).
+- Node.js port works again: it could not run at all as built (ESM output but a CommonJS entry guard), its Jest and ESLint setups were broken, and dotenv 17+ would have printed to the stdio stream. It now builds, lints and passes its tests.
 
 ### Added
 - `MCP_TRANSPORT=streamable-http` (with `MCP_HOST` / `MCP_PORT`) to serve over HTTP; binds to `127.0.0.1` by default.
 - Real unit tests (HTTP client, OQL escaping, class detection, end to end) and a GitHub Actions workflow.
 
 ### Changed
+- **Python 3.11 or newer is required** (the `mcp` 2.x SDK needs it). Dependencies updated: `mcp` 2.4, pytest 9, pytest-asyncio 1. Node.js port: MCP SDK 0.5 → 1.x, TypeScript 6, Jest 30, ESLint 10 (flat config), dotenv 18, `@types/node` 24 (needs Node 20.19+). TypeScript 7 is not used yet because `ts-jest` does not support it.
 - The HTTP connection is reused within a query, error bodies are truncated, and `limit` is capped at 500.
 - The wheel now contains only `main.py` (it used to bundle the whole repository).
 - Project links point to `cdmx-in/itop-mcp`.

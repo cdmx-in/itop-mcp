@@ -139,7 +139,7 @@ ITOP_BASE_URL=... ITOP_USER=... ITOP_PASSWORD=... pytest tests/test_live.py   # 
 
 Everything lives in [`main.py`](main.py). To support a new class, subclass `SmartHandlerBase` and register it in `smart_query_v2_impl`. PRs welcome 🙌
 
-> 📦 [`nodejs/`](nodejs) holds an older, separate TypeScript port with a different tool set (`get_objects`, `get_support_tickets`, …). It builds with `npm run build`, but it is not kept in step with the Python server.
+> 📦 [`nodejs/`](nodejs) is a separate TypeScript port with its own, older tool set (`get_objects`, `get_support_tickets`, …). It builds, lints and passes its tests in CI, but it is not kept in step with the Python server.
 
 ## 📄 License
 

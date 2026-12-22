@@ -3,7 +3,7 @@ name = "itop-mcp"
 version = "1.2.1"
 description = "MCP server that lets AI assistants query iTop ITSM (tickets, CMDB, people) in plain English"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Roney Dsilva", email = "roney@cdmx.in" }
@@ -29,17 +29,16 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: System :: Systems Administration",
     "Topic :: Communications :: Chat",
 ]
 dependencies = [
     "httpx>=0.28.1",
-    # mcp 2.x renamed FastMCP, so stay on 1.x until main.py is ported
-    "mcp[cli]>=1.9.4,<2",
+    "mcp[cli]>=2.4,<3",
 ]
 
 [project.urls]
@@ -53,8 +52,8 @@ itop-mcp = "main:main"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0.0",
-    "pytest-asyncio>=0.23.0",
+    "pytest>=9.0",
+    "pytest-asyncio>=1.0",
 ]
 
 [build-system]

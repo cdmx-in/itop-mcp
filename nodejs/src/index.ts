@@ -10,7 +10,7 @@ import axios, { AxiosResponse } from 'axios';
 import * as dotenv from 'dotenv';
 
 // Load environment variables
-dotenv.config();
+dotenv.config({ quiet: true }); // stdout carries the MCP protocol, keep it clean
 
 // Configuration
 const ITOP_BASE_URL = process.env.ITOP_BASE_URL || '';
@@ -80,11 +80,11 @@ class ITopClientImpl implements ITopClient {
       return response.data as ITopResponse;
     } catch (error: any) {
       if (error.response) {
-        throw new Error(`HTTP error ${error.response.status}: ${error.response.data}`);
+        throw new Error(`HTTP error ${error.response.status}: ${error.response.data}`, { cause: error });
       } else if (error.request) {
-        throw new Error(`Request failed: ${error.message}`);
+        throw new Error(`Request failed: ${error.message}`, { cause: error });
       } else {
-        throw new Error(`Request setup failed: ${error.message}`);
+        throw new Error(`Request setup failed: ${error.message}`, { cause: error });
       }
     }
   }
@@ -101,7 +101,7 @@ function formatSupportTicketsOutput(
   objects: Record<string, any>,
   ticketType: string,
   formatType: string,
-  includeSla: boolean
+  _includeSla: boolean
 ): string {
   const header = `Found ${Object.keys(objects).length} ${ticketType} tickets:\n\n`;
 
@@ -152,7 +152,7 @@ function formatSupportTicketsOutput(
     let slaBreached = 0;
     let totalTickets = 0;
 
-    for (const [objKey, objData] of Object.entries(objects)) {
+    for (const [_objKey, objData] of Object.entries(objects)) {
       if (objData.code === 0) {
         const fields = objData.fields || {};
         totalTickets++;
@@ -473,7 +473,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const key = (args as any)?.key;
         const outputFields = (args as any)?.outputFields || '*';
         const limit = Math.min((args as any)?.limit || 20, 100);
-        const formatOutput = (args as any)?.formatOutput || 'detailed';
 
         if (!className) {
           return {
@@ -618,7 +617,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               const statusCounts: Record<string, number> = {};
               let totalPcs = 0;
               
-              for (const [objKey, objData] of Object.entries(objects)) {
+              for (const [_objKey, objData] of Object.entries(objects)) {
                 if (objData.code === 0) {
                   const fields = objData.fields || {};
                   const status = fields.status || 'unknown';
@@ -678,7 +677,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const pcTickets: Record<string, any[]> = {};
         const noCiTickets: any[] = [];
         
-        for (const [objKey, objData] of Object.entries(objects)) {
+        for (const [_objKey, objData] of Object.entries(objects)) {
           if (objData.code === 0) {
             const fields = objData.fields || {};
             const ciName = fields.functionalci_name || '';
@@ -752,7 +751,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const nullSubcategory: any[] = [];
         const bothNull: any[] = [];
         
-        for (const [objKey, objData] of Object.entries(objects)) {
+        for (const [_objKey, objData] of Object.entries(objects)) {
           if (objData.code === 0) {
             const fields = objData.fields || {};
             const service = fields.service_name || '';
@@ -824,7 +823,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               let noPlannedDate = 0;
               const statusCounts: Record<string, number> = {};
               
-              for (const [objKey, objData] of Object.entries(objects)) {
+              for (const [_objKey, objData] of Object.entries(objects)) {
                 if (objData.code === 0) {
                   const fields = objData.fields || {};
                   const status = fields.status || 'unknown';
@@ -923,7 +922,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const statusCounts: Record<string, number> = {};
         const categoryCounts: Record<string, number> = {};
         
-        for (const [objKey, objData] of Object.entries(objects)) {
+        for (const [_objKey, objData] of Object.entries(objects)) {
           if (objData.code === 0) {
             const fields = objData.fields || {};
             const status = fields.status || 'unknown';
@@ -1024,7 +1023,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         let noSlaData = 0;
         const statusCounts: Record<string, number> = {};
         
-        for (const [objKey, objData] of Object.entries(objects)) {
+        for (const [_objKey, objData] of Object.entries(objects)) {
           if (objData.code === 0) {
             const fields = objData.fields || {};
             const status = fields.status || 'unknown';
@@ -1110,11 +1109,14 @@ async function main() {
 }
 
 // Export for testing
-export { ITopClientImpl, getITopClient, formatSupportTicketsOutput, extractCountFromMessage };
+export { SUPPORT_TICKET_FIELDS, ITopClientImpl, getITopClient, formatSupportTicketsOutput, extractCountFromMessage };
 
-// Run the server if this file is executed directly
-if (require.main === module) {
-  main().catch(console.error);
+// Start unless imported by the test runner (ESM has no require.main)
+if (!process.env['JEST_WORKER_ID']) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
 }
 
 // Extract count information from iTop API response messages
