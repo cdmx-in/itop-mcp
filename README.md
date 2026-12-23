@@ -97,6 +97,8 @@ MCP_TRANSPORT=streamable-http MCP_PORT=8765 itop-mcp   # serves http://127.0.0.1
 
 The server has **no authentication of its own** and binds to `127.0.0.1` by default. Set `MCP_HOST` only behind a reverse proxy that authenticates callers.
 
+To run it as a service, see the example unit [`itop-mcp.service`](itop-mcp.service).
+
 </details>
 
 ## 💬 What you can ask

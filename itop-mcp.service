@@ -1,14 +1,25 @@
+# Example unit for the streamable-http transport (Open WebUI, remote MCP clients).
+#   python3 -m venv /opt/itop-mcp/.venv && /opt/itop-mcp/.venv/bin/pip install itop-mcp
+#   /etc/itop-mcp.env (chmod 600): ITOP_BASE_URL=..., ITOP_USER=..., ITOP_PASSWORD=...
+# Binds 127.0.0.1:8765 (no auth of its own). Set MCP_HOST/MCP_PORT in the env file
+# only behind a reverse proxy that authenticates callers.
 [Unit]
 Description=iTop MCP Server
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 EnvironmentFile=/etc/itop-mcp.env
-ExecStart=/usr/bin/python3 /opt/itop-mcp/run_sse.py
-WorkingDirectory=/opt/itop-mcp
+Environment=MCP_TRANSPORT=streamable-http
+ExecStart=/opt/itop-mcp/.venv/bin/itop-mcp
 Restart=on-failure
 RestartSec=5
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
